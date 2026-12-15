@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import confetti from "canvas-confetti";
 import { ExamQuestion } from "@/data/questions";
 import { playTone } from "@/lib/sound";
-import { X, Sparkles, BookOpen, Trophy, CheckCircle2, ArrowRight } from "lucide-react";
+import { buildVoiceoverScript, speakVoiceover, stopVoiceover } from "@/lib/voiceover";
+import { X, Sparkles, BookOpen, Trophy, CheckCircle2, ArrowRight, Volume2, Square } from "lucide-react";
 
 import { CaesarViz } from "./visualizers/CaesarViz";
 import { VigenereViz } from "./visualizers/VigenereViz";
@@ -39,6 +40,29 @@ export function LessonModal({
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const [quizFinished, setQuizFinished] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voiceRate, setVoiceRate] = useState<number>(1);
+
+  useEffect(() => {
+    return () => {
+      stopVoiceover();
+    };
+  }, []);
+
+  const handleToggleVoiceover = () => {
+    if (isSpeaking) {
+      stopVoiceover();
+      setIsSpeaking(false);
+    } else {
+      const script = buildVoiceoverScript(question);
+      speakVoiceover(
+        script,
+        voiceRate,
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false)
+      );
+    }
+  };
 
   const currentQuiz = question.quiz[quizIdx];
 
@@ -144,6 +168,65 @@ export function LessonModal({
         <div className="px-5 py-2.5 bg-[#FFFBEA] border-b border-[#FFE89E] text-xs font-bold text-[#665000]">
           <span className="font-black uppercase text-[#B38600] mr-1.5">Exam Question:</span>
           {question.fullPrompt}
+        </div>
+
+        {/* Voiceover Tutor Bar */}
+        <div className="px-5 py-2 bg-[#F0F9FF] border-b border-[#D6EEFF] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleToggleVoiceover}
+              className={`cursor-pointer px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 border-b-3 transition ${
+                isSpeaking
+                  ? "bg-[#FF4B4B] border-[#D93838] text-white"
+                  : "bg-[#1CB0F6] border-[#1899D6] text-white"
+              }`}
+            >
+              {isSpeaking ? (
+                <>
+                  <Square className="w-3.5 h-3.5 fill-current" /> Stop Voiceover
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-3.5 h-3.5" /> Listen to Tutor Explanation
+                </>
+              )}
+            </button>
+            {isSpeaking && (
+              <span className="text-[11px] font-black text-[#1899D6] animate-pulse">
+                🦉 Explaining concept...
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] font-black uppercase text-[#777777] mr-1">
+              Speed:
+            </span>
+            {[0.9, 1, 1.25].map((r) => (
+              <button
+                key={r}
+                onClick={() => {
+                  setVoiceRate(r);
+                  if (isSpeaking) {
+                    const script = buildVoiceoverScript(question);
+                    speakVoiceover(
+                      script,
+                      r,
+                      () => setIsSpeaking(true),
+                      () => setIsSpeaking(false)
+                    );
+                  }
+                }}
+                className={`cursor-pointer px-2 py-1 rounded-lg text-[10px] font-black transition ${
+                  voiceRate === r
+                    ? "bg-[#1CB0F6] text-white"
+                    : "bg-white text-[#555555] border border-[#DCDCDC]"
+                }`}
+              >
+                {r}x
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Navigation Tabs */}
